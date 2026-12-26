@@ -248,6 +248,8 @@ Configure via environment variables in your shell or a `.env` file:
 | `SYNC_INTERVAL` | `21600`    | Seconds between syncs                  |
 | `SYNC_MODE`     | `shallow`  | Sync mode (`shallow` or `deep`)        |
 | `DAEMON_PORT`   | `8089`     | Web UI port                            |
+| `BACKUP_RETENTION_DAYS` | `0` | Delete backups older than this many days after each sync. `0` turns pruning off. |
+| `BACKUP_KEEP_MIN` | `10`     | Always keep this many newest backups per instance |
 
 The web UI at `http://localhost:8089` shows sync status, countdown to next sync, a "Sync Now"
 button, and a history table of recent runs.
@@ -257,7 +259,7 @@ button, and a history table of recent runs.
 The `docker-compose.yml` also includes a service for scheduled backups (separate from the daemon):
 
 ```bash
-docker compose -f docker/docker-compose.yml up -d uptime-kuma-backup-cron
+docker compose up -d uptime-kuma-backup-cron
 ```
 
 To run one-off commands:

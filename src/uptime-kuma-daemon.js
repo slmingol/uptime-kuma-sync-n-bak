@@ -13,6 +13,9 @@
  *   CONFIG_FILE      Path to config (default: ./uptime-kuma-config.json)
  *   HISTORY_FILE     Path to history file (default: .uptime-kuma-sync-history.json)
  *   MAX_HISTORY      Max history entries to keep (default: 100)
+ *   BACKUP_RETENTION_DAYS  Delete backups older than this many days after each sync
+ *                          (default: 0 = never delete)
+ *   BACKUP_KEEP_MIN  Always keep this many newest backups per instance (default: 10)
  */
 
 const http = require('http');
@@ -20,6 +23,7 @@ const fs = require('fs');
 const path = require('path');
 
 const UptimeKumaSync = require('./uptime-kuma-sync');
+const { pruneBackups } = require('./prune-backups');
 
 const SOURCE       = process.env.SYNC_SOURCE   || 'primary';
 const TARGET       = process.env.SYNC_TARGET   || 'secondary';
@@ -29,6 +33,8 @@ const PORT         = parseInt(process.env.DAEMON_PORT   || '8089', 10);
 const CONFIG_FILE  = process.env.CONFIG_FILE   || './uptime-kuma-config.json';
 const HISTORY_FILE = process.env.HISTORY_FILE  || '.uptime-kuma-sync-history.json';
 const MAX_HISTORY  = parseInt(process.env.MAX_HISTORY   || '100', 10);
+const RETENTION_DAYS = parseInt(process.env.BACKUP_RETENTION_DAYS || '0', 10);
+const KEEP_MIN       = parseInt(process.env.BACKUP_KEEP_MIN       || '10', 10);
 
 // ---------------------------------------------------------------------------
 // State
@@ -71,6 +77,19 @@ function loadSyncConfig() {
   };
 }
 
+function pruneOldBackups(dir) {
+  if (!(RETENTION_DAYS > 0)) return 0;
+  try {
+    const { deleted, errors } = pruneBackups(dir, { retentionDays: RETENTION_DAYS, keepMin: KEEP_MIN });
+    console.log(`[daemon] Pruned ${deleted.length} backup(s) older than ${RETENTION_DAYS}d (keeping newest ${KEEP_MIN} per instance)`);
+    errors.forEach(e => console.error(`[daemon] Prune error: ${e}`));
+    return deleted.length;
+  } catch (err) {
+    console.error(`[daemon] Prune failed: ${err.message}`);
+    return 0;
+  }
+}
+
 async function runSync(trigger = 'scheduled') {
   if (running) {
     console.log(`[daemon] Sync already in progress — skipping ${trigger} trigger`);
@@ -90,6 +109,7 @@ async function runSync(trigger = 'scheduled') {
     const config = loadSyncConfig();
     const syncer = new UptimeKumaSync(config);
     const result = await syncer.sync();
+    entry.pruned = pruneOldBackups(config.backupDir);
 
     const durationMs = Date.now() - startMs;
     Object.assign(entry, {
@@ -406,6 +426,7 @@ server.listen(PORT, () => {
   console.log(`║  Target  : ${TARGET.padEnd(38)}║`);
   console.log(`║  Mode    : ${SYNC_MODE.padEnd(38)}║`);
   console.log(`║  Interval: ${String(INTERVAL_S + 's').padEnd(38)}║`);
+  console.log(`║  Prune   : ${(RETENTION_DAYS > 0 ? RETENTION_DAYS + 'd, keep ' + KEEP_MIN : 'off').padEnd(38)}║`);
   console.log(`║  UI      : ${('http://localhost:' + PORT).padEnd(38)}║`);
   console.log('╚══════════════════════════════════════════════════╝');
   console.log('');
