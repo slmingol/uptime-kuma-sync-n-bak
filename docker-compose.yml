@@ -32,6 +32,8 @@ services:
       SYNC_INTERVAL: ${SYNC_INTERVAL:-21600}
       SYNC_MODE:     ${SYNC_MODE:-shallow}
       DAEMON_PORT:   8089
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-0}
+      BACKUP_KEEP_MIN:       ${BACKUP_KEEP_MIN:-10}
     restart: unless-stopped
 
   # Standalone scheduled backup (optional, separate from daemon)
